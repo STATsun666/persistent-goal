@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>目标生成器 · Persistent Goal</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light;
+    --paper:#f6f6ef; --ink:#162f29; --muted:#5c6d67; --line:#dde1d9;
+    --green:#18604d; --lime:#d6f38a; --night:#153c33;
+    font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    color:var(--ink); background:var(--paper);
+  }
+  * {box-sizing:border-box}
+  body,h1,h2,p {margin:0}
+  button,textarea,select,input {font:inherit;color:inherit}
+  button {cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+  button:disabled {cursor:default}
+  [hidden] {display:none!important}
+  button:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible {outline:3px solid #4d9a81;outline-offset:3px}
+  svg {display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .wrap {width:min(1120px,92vw);margin:auto}
+  header {display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);min-height:72px}
+  .logo,.privacy,.row,.modes,.tabs,.copy,.footnote,.sync,.status,.how {display:flex;align-items:center}
+  .logo {gap:11px;font-size:18px;letter-spacing:-.55px;font-weight:650}
+  .logo svg {color:var(--green);stroke-width:2.2}
+  .privacy {gap:6px;color:var(--muted);font-size:13px}
+  .intro {display:flex;align-items:center;justify-content:space-between;gap:20px;margin:clamp(24px,4vh,47px) 0 25px}
+  h1 {font-size:clamp(28px,3vw,40px);font-weight:650;letter-spacing:-1.6px;line-height:1.3}
+  .intro p {margin-top:7px;color:var(--muted)}
+  .modes {flex-shrink:0;background:#e6eae2;gap:4px;border-radius:13px;padding:5px}
+  .modes button {border-radius:9px;display:flex;gap:7px;align-items:center;justify-content:center;padding:10px 19px;font-weight:600;color:var(--muted)}
+  .modes button:hover,.tabs button:hover {color:var(--green);background:#eef3eb}
+  .modes button[aria-pressed=true] {background:white;box-shadow:0 1px 4px #173d3217;color:var(--green)}
+  .workspace {display:grid;gap:20px;grid-template-columns:1.08fr 1fr;align-items:stretch}
+  .editor,.preview {border-radius:22px;padding:clamp(20px,2.4vw,31px);min-width:0}
+  .editor {border:1px solid var(--line);background:#fffefa}
+  .tabs {gap:5px;flex-wrap:wrap;margin:0 0 22px}
+  .tabs button {font-size:14px;padding:6px 12px;border-radius:8px;white-space:nowrap;line-height:1.5;color:var(--muted)}
+  .tabs button[aria-pressed=true] {background:#e2efe4;color:#155240;font-weight:600}
+  .tabs span {color:var(--muted);font-size:13px;padding-left:14px;margin-left:6px;border-left:1px solid var(--line)}
+  .field {display:block;font-weight:600;margin:16px 0 6px;font-size:14px}
+  .field:first-of-type {margin-top:0}
+  .field small {font-weight:400;color:#75827b;font-size:12px;margin-left:8px}
+  .editor textarea {
+    display:block;width:100%;border:1px solid #d7ded7;border-radius:10px;padding:10px 13px;
+    line-height:1.6;background:white;resize:vertical;min-height:46px;
+  }
+  .editor textarea::placeholder {color:#77857e}
+  .editor textarea:focus {outline:0;border-color:#39856f;box-shadow:0 0 0 3px #39856f19}
+  #direction {min-height:86px;font-size:16px}
+  .preferences {margin-top:17px;border-block:1px solid var(--line);font-size:14px}
+  .preferences summary {display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px 0;font-weight:600;color:var(--green)}
+  .preferences summary::-webkit-details-marker {display:none}
+  .preferences summary small {margin-left:auto;text-align:right;font-size:12px;font-weight:400;color:var(--muted)}
+  .preferences[open] summary svg {transform:rotate(180deg)}
+  .choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 0 14px}
+  .choices label {display:block;font-weight:600}
+  .choices select,.choices input {display:block;width:100%;margin-top:5px;border:1px solid #d7ded7;border-radius:9px;padding:9px;background:white;font-weight:400;min-height:42px}
+  .choices select {cursor:pointer}
+  .choices p,#noteFile,#insightChoice {grid-column:1/-1}
+  .choices p {font-size:13px;color:var(--muted)}
+  .choices #pathWarning {color:#9c411b}
+  .preview {display:flex;flex-direction:column;background:var(--night);color:#f1f6ef;gap:18px}
+  .row {justify-content:space-between;gap:12px}
+  h2 {font-weight:600;font-size:17px;display:flex;align-items:center;gap:10px}
+  h2 svg {color:var(--lime)}
+  .status {gap:6px;color:#bfcdc6;font-size:13px}
+  .output {display:flex;position:relative;flex:1;min-height:250px;border-block:1px solid #ffffff29}
+  #prompt {
+    width:100%;min-width:0;align-self:stretch;background:transparent;resize:none;border:none;
+    padding:16px 4px 16px 0;line-height:1.72;scrollbar-color:#54796e transparent;overflow-wrap:anywhere;
+  }
+  #prompt:focus-visible,.preview button:focus-visible {outline:2px solid var(--lime);outline-offset:3px}
+  .empty {display:grid;align-content:center;justify-items:center;text-align:center;gap:18px;color:#cbdbd3;position:absolute;inset:0}
+  .empty svg {width:min(145px,40%);height:auto;color:var(--lime)}
+  .sync {flex-wrap:wrap;gap:6px 12px;color:#e8f1e9;font-size:13px}
+  .sync button {color:var(--lime);text-decoration:underline;text-underline-offset:4px}
+  .copy {gap:8px;justify-content:center;width:100%;background:var(--lime);color:#163b2b;padding:12px 16px;border-radius:11px;font-weight:650;font-size:16px}
+  .copy:hover:enabled {background:#e1ffa0}
+  .copy:disabled {color:#bfd0c7;background:#ffffff16}
+  .footnote {gap:7px;margin-top:17px;color:var(--muted);font-size:13px}
+  .how {gap:13px;flex-wrap:wrap;margin:23px 0 30px;padding-top:19px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+  .how strong {color:var(--ink)}
+  .how svg {color:#8b9c94}
+  .how b {font-weight:600;color:var(--ink)}
+  .how small {margin-left:auto;font-size:13px}
+  @media (max-width:1100px) {
+    .tabs {gap:3px}
+    .tabs span {padding-left:9px;margin-left:3px}
+    .tabs button {padding:6px 8px}
+    .how small {margin-left:0}
+  }
+  @media (max-width:900px) {
+    .wrap {width:min(650px,92vw)}
+    .workspace {grid-template-columns:1fr;gap:15px}
+    .intro {align-items:stretch;flex-direction:column;gap:16px;margin:23px 0 16px}
+    .modes button {flex:1}
+    .output {min-height:300px}
+    .how {gap:8px}
+    .how small {width:100%}
+    header {min-height:60px}
+    .tabs {margin-bottom:17px}
+  }
+  @media (max-width:520px) {
+    .logo {font-size:16px;gap:6px}
+    .logo svg {width:26px}
+    .privacy {font-size:12px}
+    .privacy span,.tabs span,.how svg {display:none}
+    .intro p {font-size:14px}
+    .modes button {font-size:14px;padding:9px 7px}
+    .editor,.preview {padding:17px;border-radius:17px}
+    .tabs {display:grid;grid-template-columns:repeat(4,1fr)}
+    .tabs button {padding:7px 2px;font-size:13px}
+    .editor textarea {font-size:16px}
+    .editor textarea::placeholder {font-size:14px}
+    .choices {grid-template-columns:minmax(0,1fr)}
+    .choices input,.choices select {font-size:16px}
+    .preferences summary {display:grid;grid-template-columns:1fr auto;gap:2px}
+    .preferences summary small {grid-row:2;text-align:left;margin-left:0}
+    .preferences summary svg {grid-column:2;grid-row:1/3}
+    .how {display:grid;gap:5px}
+    .how small {margin-top:6px}
+    .footnote {align-items:flex-start}
+    .footnote svg {margin-top:3px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" stroke-width="1.8"/>
+        <path d="M10.5 25.5 14 14 25.5 10.5 22 22Z" fill="currentColor"/>
+        <circle cx="18" cy="18" r="2.3" fill="#f6f6ef" stroke="none"/>
+      </svg>
+      Persistent Goal
+    </div>
+    <div class="privacy">
+      <svg width="15" height="16" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V6a4 4 0 1 1 8 0v2m-4 4v2"/></svg>
+      离线编辑<span> · 输入只保留在本页</span>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>给 Codex 设定目标</h1>
+        <p>写一句希望得到的结果，其余细节可由 Codex 结合当前项目补齐。</p>
+      </div>
+      <div class="modes" role="group" aria-label="让 Codex 做到哪一步">
+        <button type="button" data-mode="plan" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9M18 3l3 3-10 10-4 1 1-4Z"/></svg>
+          只拟目标
+        </button>
+        <button type="button" data-mode="run" aria-pressed="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 4 13 8-13 8Z"/></svg>
+          直接推进
+        </button>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="editor" aria-label="目标内容">
+        <div class="tabs" role="group" aria-label="选择草稿或可编辑的示例">
+          <button type="button" data-case="own" aria-pressed="true">我的草稿</button>
+          <span>示例</span>
+          <button type="button" data-case="paper" aria-pressed="false">论文核查</button>
+          <button type="button" data-case="code" aria-pressed="false">代码修复</button>
+          <button type="button" data-case="optimize" aria-pressed="false">探索优化</button>
+        </div>
+        <label class="field" for="direction">目标方向</label>
+        <textarea id="direction" rows="2" required placeholder="例如，核对这篇论文里支撑核心结论的关键断言。" autocomplete="off"></textarea>
+        <label class="field" for="scope">工作范围与限制<small>选填</small></label>
+        <textarea id="scope" rows="1" placeholder="可以改哪里？哪些内容必须保留？" autocomplete="off"></textarea>
+        <label class="field" for="proof">验收依据<small>选填</small></label>
+        <textarea id="proof" rows="1" placeholder="看到哪些结果或证据才算完成？" autocomplete="off"></textarea>
+        <label class="field" for="stop">停止条件<small>选填</small></label>
+        <textarea id="stop" rows="1" placeholder="例如，最多比较 3 个方案，达标就停。" autocomplete="off"></textarea>
+        <details class="preferences" id="preferences">
+          <summary>沟通、草稿与项目报告<small id="choiceSummary"></small>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+          </summary>
+          <div class="choices">
+            <label>何时与我沟通
+              <select id="steer" autocomplete="off">
+                <option value="fork">关键分歧才问</option>
+                <option value="sample">先给我看小样</option>
+                <option value="quiet">尽量自主决定</option>
+              </select>
+            </label>
+            <label>实验草稿放在哪里
+              <select id="notes" autocomplete="off">
+                <option value="auto">根据项目安排</option>
+                <option value="chat">仅在对话中</option>
+                <option value="file">项目内指定文件</option>
+              </select>
+            </label>
+            <label id="noteFile" hidden>项目内的相对路径
+              <input id="notePath" type="text" placeholder="如 notes/实验草稿.md，留空自动选名" autocomplete="off" spellcheck="false" aria-describedby="pathWarning">
+            </label>
+            <p id="pathWarning" role="status" hidden>请选择项目内的 .md 草稿，避开 INSIGHT.md。无效时过程只记在对话里。</p>
+            <label id="insightChoice">项目洞见报告
+              <select id="insight" autocomplete="off" aria-describedby="insightHelp">
+                <option value="project">沿用项目约定</option>
+                <option value="maintain">有新结论时维护报告</option>
+                <option value="read">只查阅报告，不更新</option>
+              </select>
+            </label>
+            <p id="insightHelp"></p>
+            <p id="choiceHelp"></p>
+          </div>
+        </details>
+        <p class="footnote">
+          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.2"/></svg>
+          示例也能改写。切换时保留各自草稿，刷新或关闭页面后清空。
+        </p>
+      </section>
+      <section class="preview" aria-label="提示词预览">
+        <div class="row">
+          <h2 id="previewTitle">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>
+            提示词预览
+          </h2>
+          <span id="status" class="status" role="status" aria-live="polite">直接推进</span>
+        </div>
+        <div class="output">
+          <div class="empty" id="empty">
+            <svg viewBox="0 0 160 124" aria-hidden="true">
+              <g stroke-width="1.2">
+                <circle cx="80" cy="62" r="53" opacity=".22"/>
+                <circle cx="80" cy="62" r="36" opacity=".45"/>
+                <circle cx="80" cy="62" r="19" opacity=".7"/>
+                <path d="M15 62h22m86 0h22M80 1v17m0 88v17" opacity=".55"/>
+              </g>
+              <circle cx="80" cy="62" r="4" fill="currentColor"/>
+              <path d="m80 62 41-41m-13 13 2-15 14-14-2 15 15-2-14 14Z" stroke-width="2.1"/>
+            </svg>
+            写下方向或选择示例，即可预览提示词
+          </div>
+          <textarea hidden id="prompt" aria-labelledby="previewTitle" autocomplete="off" spellcheck="false"></textarea>
+        </div>
+        <div class="sync" hidden id="sync">
+          <span id="syncText"></span>
+          <button type="button" id="rebuild">按表单重建</button>
+          <button type="button" id="undo" hidden>恢复上次手稿</button>
+        </div>
+        <button type="button" class="copy" id="copy" disabled>
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h.5"/></svg>
+          <span id="copyText">复制提示词</span>
+        </button>
+      </section>
+    </div>
+  </main>
+  <footer class="how">
+    <strong>在 Codex 桌面端使用</strong>
+    <span>打开项目文件夹</span>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5"/></svg>
+    <span>选择 <b>GPT-6.3 Astra</b>，开启 <b>∞ Persistent</b></span>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5"/></svg>
+    <span>粘贴并发送</span>
+    <small>本页仅生成文字，不启动任务或强制定时停止。</small>
+  </footer>
+</div>
+<script>
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const keys = ['direction', 'scope', 'proof', 'stop'];
+  const fields = keys.map(byId);
+  const labels = ['目标方向', '工作范围与限制', '验收依据', '停止条件'];
+  const drafts = {
+    own: ['', '', '', ''],
+    paper: [
+      '核对论文中直接支撑核心结论的关键断言，给我一份按重要性排序的核查清单。',
+      '保留原有理论框架、章节和论证方向。仅读取当前文件夹的论文和文献，不改原稿。',
+      '逐条列出原文位置、对应来源及页码、证据是否充分和最小修改建议。缺失的来源标为待核实。',
+      '核完核心断言即停。材料不足时列明缺口，不扩展为全文润色或新一轮综述。'
+    ],
+    code: [
+      '修复批量导入时空白行导致后续记录丢失的问题。',
+      '沿用当前项目的解析和校验流程。保持公共接口不变，不引入新依赖。',
+      '先复现，再运行回归测试。中间夹空行的样例应保留所有有效记录，原有导入测试也要通过。',
+      '验证通过后停下。不顺手重构其他模块。'
+    ],
+    optimize: [
+      '找出当前项目首页首屏加载的主要瓶颈，并尝试降低加载时间。',
+      '保留现有框架、首屏内容和交互。使用同一套本地环境和数据，不更改评测口径。',
+      '先测基线，每个方案在相同条件下测 3 次，比较 LCP 中位数，并核对功能与布局。报告可复现的最佳结果。',
+      '较基线缩短 15% 即停，最多试 3 个不同方案。无法稳定测量时说明原因，未达标时保留实测结论。'
+    ]
+  };
+  const cases = [...document.querySelectorAll('[data-case]')];
+  const modes = [...document.querySelectorAll('[data-mode]')];
+  const options = ['steer','notes','notePath','insight'].map(byId);
+  const guidance = {
+    fork:'先查项目资料，自主处理可逆选择。仅在关键信息仍缺、选错会改变方向时，合并问题并给出建议，先做不受影响的工作。',
+    sample:'读懂项目后先展示一个代表性小样，说明准备怎么做。方向仍有分歧时集中问一次，先做不受影响的工作。',
+    quiet:'优先从项目找答案，自主试验，交付时注明关键假设。只有必须由我选定方向或授权时才集中提问，先做能独立推进的部分。'
+  };
+  const newPreview = () => ({manual:null, previous:null});
+  const state = Object.fromEntries(Object.entries(drafts).map(([name, values]) =>
+    [name, {values, steer:'fork', notes:'auto', notePath:'', insight:'project', plan:newPreview(), run:newPreview()}]));
+  const output = byId('prompt');
+  const copy = byId('copy');
+  let active = 'own';
+  let mode = 'run';
+  let resetFeedback;
+  let revision = 0;
+
+  function preferences() {
+    const {steer, notes, notePath, insight} = state[active];
+    const path = notePath.trim().replace(/\\/g, '/').replace(/^\.\/+/, '');
+    const invalid = notes === 'file' && notePath.trim() !== '' && (
+      /[<>:"|?*\x00-\x1F]/.test(path) || path.startsWith('~') || !/[^/]\.md$/i.test(path) ||
+      /(?:^|\/)insight\.md$/i.test(path) || path.split('/').some(p => !p || /[. ]$/.test(p))
+    );
+    const kind = invalid ? 'chat' : notes;
+    const where = {
+      auto:'简单任务不另建草稿。复杂任务先复用已有记录，必要时可在允许写入的项目内新建 Markdown 草稿，只读时留在对话里。',
+      chat:'过程草稿只放在对话里，不写草稿文件。',
+      file:'在允许写入的范围内，' + (path ? '把草稿记在项目内的「' + path + '」' : '在项目内选一个 Markdown 文件记录草稿') + '，保留已有内容。只读时留在对话里。'
+    };
+    const help = {
+      auto:'复杂任务优先用已有记录，必要时可新建 Markdown。简单任务不另建文件。',
+      chat:'实验记录只留在本次对话里。换会话后可能无法恢复。',
+      file:'路径相对于当前项目。只读时，记录保留在对话里。'
+    };
+    const report = {
+      project:'',
+      read:'接手时查阅已有项目报告，本次不新建、不修改报告。',
+      maintain:'接手先查已有项目报告。请同时用 $project-insight 对照原件和新增决定，在结论、做法或边界有实质变化时更新唯一的项目报告。沿用原路径，无报告时在项目根建立 INSIGHT.md。报告与草稿分开。只读或限写要求优先。'
+    };
+    const hint = {
+      project:'已约定维护时按约定更新，未约定时仅参考已有报告。',
+      read:'即使项目通常会维护报告，这次也只查阅。实验草稿单独设置。',
+      maintain:'联动 Project Insight。报告给你看，实验过程另记。只读任务不会写文件。'
+    };
+    const text = [guidance[steer], where[kind] + '有试验时留存假设、证据与取舍。跨阶段交接写清已做、未做、实耗与下一步。续做前对照最新更正、原件和实际用量。', report[insight]].filter(Boolean).join('\n');
+    return {invalid, kind, help:help[kind], hint:hint[insight], text};
+  }
+
+  function generate(prefs = preferences()) {
+    const values = state[active].values.map(v => v.trim());
+    if (!values[0]) return '';
+    const planning = mode === 'plan';
+    const intro = planning
+      ? '$persistent-goal 只拟目标。本轮只读项目资料，下文仅供拟稿。不要执行方案、运行实验或写文件。'
+      : '$persistent-goal 直接推进。沿用当前项目的框架和约定，自主选择方法。';
+    const request = planning
+      ? '请给我一段可直接使用的目标，说明范围、验收证据、停止条件和关键假设。交付目标后停下，本轮不执行。'
+      : '逐项验证，达标即交付。若预算用尽或确实没有可行的新路径，说明已有证据和未完成项后停下。';
+    const items = values.map((v, i) => v ? '【' + labels[i] + '】' + v : '').filter(Boolean);
+    return [intro, ...items, (planning ? '【将来执行时的偏好】' : '') + prefs.text, request].join('\n\n');
+  }
+
+  function fit(field) {
+    field.style.height = 'auto';
+    field.style.height = Math.min(210, field.scrollHeight + 2) + 'px';
+  }
+
+  function fitPreview() {
+    if (output.hidden) return;
+    output.style.minHeight = '0px';
+    output.style.minHeight = Math.min(880, output.scrollHeight + 1) + 'px';
+  }
+
+  function refresh() {
+    ++revision;
+    clearTimeout(resetFeedback);
+    const s = state[active][mode];
+    const prefs = preferences();
+    byId('noteFile').hidden = state[active].notes !== 'file';
+    byId('notePath').setAttribute('aria-invalid', String(prefs.invalid));
+    byId('pathWarning').hidden = !prefs.invalid;
+    byId('insightHelp').textContent = mode === 'plan' ? '报告设置只用于拟定将来的执行目标。' : prefs.hint;
+    byId('choiceSummary').textContent = byId('steer').selectedOptions[0].text + ' · ' +
+      (prefs.invalid ? '路径待修正' : {auto:'自动记录', chat:'仅对话', file:'项目文件'}[prefs.kind]) +
+      ({project:'', maintain:' · 维护报告', read:' · 只读报告'}[state[active].insight]);
+    byId('choiceHelp').textContent = mode === 'plan' ? '本轮不运行实验，不写入任何文件。' : prefs.help;
+    const auto = generate(prefs);
+    if (s.manual && auto === s.manual.text) s.manual = null;
+    const stale = s.manual && s.manual.base !== auto;
+    const text = s.manual ? s.manual.text : auto;
+    const empty = !auto && !s.manual;
+    if (output.value !== text) {
+      output.value = text;
+      output.scrollTop = 0;
+    }
+    output.hidden = empty;
+    byId('empty').hidden = !empty;
+    byId('status').textContent = empty ? (mode === 'plan' ? '只拟目标' : '直接推进')
+      : s.manual ? '已手动编辑' : '可直接编辑';
+    byId('sync').hidden = !(s.manual || s.previous);
+    byId('syncText').textContent = stale ? '设置已变化，当前手稿尚未同步。'
+      : s.manual ? '两种模式分别保留手稿，表单变化不会覆盖它。' : '';
+    byId('rebuild').hidden = !s.manual;
+    byId('undo').hidden = !s.previous || !!s.manual;
+    copy.disabled = !text.trim();
+    byId('copyText').textContent = stale ? '仍复制当前手稿' : '复制提示词';
+    fitPreview();
+  }
+
+  function loadCase(name) {
+    active = name;
+    options.forEach(field => {field.value = state[active][field.id];});
+    cases.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.case === name)));
+    fields.forEach((field, i) => {
+      field.value = state[active].values[i];
+      fit(field);
+    });
+    refresh();
+  }
+  cases.forEach(btn => btn.addEventListener('click', () => loadCase(btn.dataset.case)));
+  modes.forEach(btn => btn.addEventListener('click', () => {
+    mode = btn.dataset.mode;
+    modes.forEach(item => item.setAttribute('aria-pressed', String(item === btn)));
+    refresh();
+  }));
+  fields.forEach((field, i) => field.addEventListener('input', () => {
+    state[active].values[i] = field.value;
+    fit(field);
+    refresh();
+  }));
+  options.forEach(field => field.addEventListener(field.id === 'notePath' ? 'input' : 'change', () => {
+    state[active][field.id] = field.value;
+    refresh();
+  }));
+  output.addEventListener('input', () => {
+    const s = state[active][mode];
+    if (!s.manual) s.manual = {base:generate()};
+    s.manual.text = output.value;
+    refresh();
+  });
+  byId('rebuild').addEventListener('click', () => {
+    const s = state[active][mode];
+    s.previous = s.manual;
+    s.manual = null;
+    refresh();
+  });
+  byId('undo').addEventListener('click', () => {
+    const s = state[active][mode];
+    s.manual = s.previous;
+    s.previous = null;
+    refresh();
+  });
+  copy.addEventListener('click', async () => {
+    const stamp = revision;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(output.value);
+      ok = true;
+    } catch {
+      if (stamp !== revision) return;
+      output.focus();
+      output.select();
+      try { ok = document.execCommand('copy'); } catch {}
+    }
+    if (stamp !== revision) return;
+    byId('copyText').textContent = ok ? '已复制，可粘贴到 Codex' : '已选中，请手动复制';
+    byId('status').textContent = ok ? '已复制' : '请手动复制';
+    clearTimeout(resetFeedback);
+    resetFeedback = setTimeout(refresh, 2600);
+  });
+  window.addEventListener('resize', () => {fields.forEach(fit); fitPreview();});
+  loadCase('own');
+</script>
+</body>
+</html>

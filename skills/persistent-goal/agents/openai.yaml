@@ -1,0 +1,4 @@
+interface:
+  display_name: "Persistent Goal · 持续推进"
+  short_description: "接续多阶段任务，核对实际用量和证据，推进到可验收的成果"
+  default_prompt: "用 $persistent-goal 接续当前目标，先核对最新要求、实际用量和已完成的工作，再推进到可验收的成果。"
